@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Clase de Español – Aleksandra · A1.2</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --cream:#FAF7F2; --ink:#1A1410; --rust:#C1440E; --gold:#D4A843;
+    --sage:#5A7A5C; --warm-gray:#8C8074; --card-bg:#FFFFFF;
+    --border:#E8E0D5; --highlight:#FFF3E0;
+    --correct:#E8F5E9; --wrong:#FDECEA;
+    --correct-border:#4CAF50; --wrong-border:#F44336;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--cream);color:var(--ink);font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.65;}
+
+  /* ─── CANVAS ─── */
+  #draw-canvas{
+    position:fixed;top:0;left:0;
+    width:100%;height:100%;
+    z-index:9998;
+    pointer-events:none;
+    display:block;
+  }
+  #draw-canvas.active{pointer-events:all;}
+
+  /* ─── TOOLBAR ─── */
+  #toolbar{
+    position:fixed;top:16px;right:16px;
+    z-index:10000;
+    display:flex;flex-direction:column;gap:6px;
+    background:var(--ink);border-radius:16px;
+    padding:10px 8px;
+    box-shadow:0 8px 32px rgba(0,0,0,.35);
+  }
+  .tool-btn{
+    width:40px;height:40px;border:none;border-radius:10px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font-size:17px;transition:background .2s,transform .15s;
+    background:transparent;color:#fff;
+  }
+  .tool-btn:hover{background:rgba(255,255,255,.13);transform:scale(1.08);}
+  .tool-btn.active-tool{background:var(--rust);}
+  .tb-sep{height:1px;background:rgba(255,255,255,.12);margin:2px 0;}
+  #color-row{display:none;flex-direction:column;gap:5px;align-items:center;}
+  #color-row.visible{display:flex;}
+  .color-dot{
+    width:22px;height:22px;border-radius:50%;
+    border:2px solid transparent;cursor:pointer;
+    transition:transform .15s,border-color .15s;
+  }
+  .color-dot:hover,.color-dot.selected{transform:scale(1.2);border-color:#fff;}
+  #size-row{display:none;flex-direction:column;gap:6px;align-items:center;}
+  #size-row.visible{display:flex;}
+  .size-btn{
+    border:2px solid rgba(255,255,255,.3);
+    border-radius:50%;background:#fff;cursor:pointer;
+    transition:transform .15s;
+  }
+  .size-btn:hover{transform:scale(1.1);}
+  .size-btn.sel-size{border-color:var(--gold);}
+
+  /* ─── HEADER ─── */
+  header{
+    background:var(--ink);color:#fff;
+    padding:48px 60px 40px;
+    position:relative;overflow:hidden;
+  }
+  header::before{content:'';position:absolute;top:-60px;right:-60px;width:300px;height:300px;border-radius:50%;background:var(--rust);opacity:.15;}
+  header::after{content:'';position:absolute;bottom:-40px;left:200px;width:200px;height:200px;border-radius:50%;background:var(--gold);opacity:.1;}
+  .header-tag{
+    display:inline-block;font-size:11px;font-weight:600;letter-spacing:2px;
+    text-transform:uppercase;color:var(--gold);
+    background:rgba(212,168,67,.12);border:1px solid rgba(212,168,67,.3);
+    border-radius:20px;padding:4px 14px;margin-bottom:16px;
+  }
+  header h1{font-family:'Playfair Display',serif;font-size:clamp(2rem,4vw,3.2rem);font-weight:900;line-height:1.15;margin-bottom:12px;}
+  header p{color:rgba(255,255,255,.65);font-size:1rem;max-width:600px;}
+  .header-meta{display:flex;gap:24px;flex-wrap:wrap;margin-top:28px;}
+  .meta-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:8px;padding:6px 14px;font-size:13px;color:rgba(255,255,255,.8);}
+
+  /* ─── NAV ─── */
+  #nav{
+    position:sticky;top:0;z-index:100;
+    background:var(--card-bg);border-bottom:2px solid var(--border);
+    padding:0 40px;display:flex;gap:4px;
+    overflow-x:auto;scrollbar-width:none;
+  }
+  #nav::-webkit-scrollbar{display:none;}
+  .nav-tab{
+    padding:16px 18px;border:none;background:none;
+    font-family:'DM Sans',sans-serif;font-size:13.5px;font-weight:500;
+    color:var(--warm-gray);cursor:pointer;white-space:nowrap;
+    border-bottom:3px solid transparent;margin-bottom:-2px;
+    transition:color .2s,border-color .2s;
+  }
+  .nav-tab:hover{color:var(--ink);}
+  .nav-tab.active{color:var(--rust);border-bottom-color:var(--rust);font-weight:600;}
+
+  /* ─── MAIN ─── */
+  main{max-width:960px;margin:0 auto;padding:40px 32px 100px;}
+  section{display:none;}
+  section.active{display:block;animation:fadeSlideUp .3s ease both;}
+  @keyframes fadeSlideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ─── CARDS ─── */
+  .intro-box{background:var(--card-bg);border-radius:16px;padding:32px 36px;border:1px solid var(--border);margin-bottom:28px;box-shadow:0 2px 12px rgba(0,0,0,.04);}
+  .intro-box h2{font-family:'Playfair Display',serif;font-size:1.6rem;margin-bottom:12px;color:var(--rust);}
+  .intro-box p{color:#555;margin-bottom:8px;}
+  .grammar-card{background:var(--ink);color:#fff;border-radius:14px;padding:28px 32px;margin-bottom:28px;}
+  .grammar-card h3{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold);margin-bottom:16px;}
+
+  /* ─── SEC HEADER ─── */
+  .sec-header{display:flex;align-items:center;gap:14px;margin-bottom:28px;}
+  .sec-num{width:44px;height:44px;min-width:44px;border-radius:12px;background:var(--rust);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;}
+  .sec-header h2{font-family:'Playfair Display',serif;font-size:1.5rem;}
+  .sec-header p{font-size:.9rem;color:var(--warm-gray);}
+
+  /* ─── Q WORDS ─── */
+  .q-word-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px;}
+  .q-chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;font-size:.9rem;}
+  .q-chip strong{color:var(--gold);font-size:1rem;display:block;}
+
+  /* ─── EX CARDS ─── */
+  .ex-card{background:var(--card-bg);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin-bottom:16px;transition:box-shadow .2s;}
+  .ex-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.07);}
+  .ex-num{display:inline-block;background:var(--highlight);color:var(--rust);font-weight:700;font-size:.85rem;border-radius:6px;padding:2px 10px;margin-bottom:10px;}
+  .affirmation{background:#F5F0FF;border-left:3px solid #8B6DC6;padding:8px 14px;border-radius:0 8px 8px 0;margin-bottom:12px;font-style:italic;color:#4A3D6B;}
+  .wrong-phrase{background:var(--wrong);border-left:3px solid var(--wrong-border);padding:8px 14px;border-radius:0 8px 8px 0;margin-bottom:12px;font-style:italic;}
+  .teacher-says{background:#E8F4FD;border-left:3px solid #2196F3;padding:8px 14px;border-radius:0 8px 8px 0;margin-bottom:12px;color:#1565C0;}
+
+  /* ─── INPUTS ─── */
+  .answer-input{width:100%;border:2px solid var(--border);border-radius:10px;padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:.97rem;color:var(--ink);background:var(--cream);transition:border-color .2s;outline:none;}
+  .answer-input:focus{border-color:var(--rust);}
+  .answer-input.correct{border-color:var(--correct-border);background:var(--correct);}
+  .answer-input.incorrect{border-color:var(--wrong-border);background:var(--wrong);}
+
+  /* ─── BUTTONS ─── */
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .btn{padding:9px 20px;border-radius:10px;border:none;font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .15s,background .2s;}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.12);}
+  .btn:active{transform:translateY(0);}
+  .btn-primary{background:var(--rust);color:#fff;}
+  .btn-secondary{background:var(--ink);color:#fff;}
+  .btn-ghost{background:transparent;color:var(--rust);border:2px solid var(--rust);}
+  .btn-warn{background:var(--gold);color:var(--ink);}
+  .btn-sm{padding:6px 14px;font-size:.82rem;}
+
+  /* ─── OPTIONS GRID ─── */
+  .options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .opt-btn{padding:11px 16px;border:2px solid var(--border);border-radius:10px;background:var(--card-bg);font-family:'DM Sans',sans-serif;font-size:.92rem;cursor:pointer;text-align:left;transition:border-color .2s,background .2s,transform .15s;color:var(--ink);}
+  .opt-btn:hover{border-color:var(--rust);background:var(--highlight);transform:translateY(-1px);}
+  .opt-btn.opt-correct{border-color:var(--correct-border);background:var(--correct);font-weight:600;}
+  .opt-btn.opt-wrong{border-color:var(--wrong-border);background:var(--wrong);}
+  .opt-btn:disabled{cursor:default;transform:none;}
+
+  /* ─── FEEDBACK ─── */
+  .feedback{margin-top:12px;padding:12px 16px;border-radius:10px;font-size:.9rem;display:none;}
+  .feedback.show{display:block;}
+  .feedback.ok{background:var(--correct);border:1px solid var(--correct-border);color:#2E7D32;}
+  .feedback.nok{background:var(--wrong);border:1px solid var(--wrong-border);color:#C62828;}
+  .feedback strong{display:block;margin-bottom:4px;}
+
+  /* ─── PROGRESS ─── */
+  .progress-wrap{margin-bottom:24px;}
+  .progress-label{font-size:.85rem;color:var(--warm-gray);margin-bottom:6px;}
+  .progress-bar{height:6px;background:var(--border);border-radius:6px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--rust);border-radius:6px;transition:width .4s ease;}
+  .score-badge{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border-radius:20px;padding:6px 16px;font-size:.88rem;font-weight:600;margin-bottom:20px;}
+  .score-badge .score-num{color:var(--gold);font-size:1.1rem;}
+
+  /* ─── CHAT ─── */
+  .chat-area{background:var(--card-bg);border:1px solid var(--border);border-radius:14px;padding:20px;min-height:220px;max-height:400px;overflow-y:auto;margin-bottom:14px;display:flex;flex-direction:column;gap:12px;}
+  .msg{max-width:80%;padding:10px 16px;border-radius:14px;font-size:.93rem;line-height:1.55;}
+  .msg.bot{background:var(--ink);color:#fff;border-bottom-left-radius:4px;align-self:flex-start;}
+  .msg.bot .msg-label{font-size:.72rem;color:rgba(255,255,255,.5);margin-bottom:4px;}
+  .msg.user{background:var(--rust);color:#fff;border-bottom-right-radius:4px;align-self:flex-end;}
+  .msg.user .msg-label{font-size:.72rem;color:rgba(255,255,255,.6);margin-bottom:4px;text-align:right;}
+  .msg.correction{background:#FFF8E1;border:1px solid var(--gold);color:#5D4037;align-self:flex-start;border-bottom-left-radius:4px;font-size:.88rem;}
+  .chat-input-row{display:flex;gap:10px;}
+  .chat-input{flex:1;border:2px solid var(--border);border-radius:10px;padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:.95rem;outline:none;transition:border-color .2s;}
+  .chat-input:focus{border-color:var(--rust);}
+
+  /* ─── SITUATION CARD ─── */
+  .situation-card{background:linear-gradient(135deg,var(--ink),#2D2420);color:#fff;border-radius:14px;padding:24px 28px;margin-bottom:20px;}
+  .situation-card h3{font-family:'Playfair Display',serif;color:var(--gold);margin-bottom:8px;}
+  .situation-card p{color:rgba(255,255,255,.75);font-size:.93rem;}
+
+  /* ─── HINT ─── */
+  .hint-box{background:#FFFDE7;border:1px solid #FFE082;border-radius:10px;padding:10px 14px;font-size:.88rem;color:#5D4037;margin-top:10px;display:none;}
+  .hint-box.show{display:block;}
+
+  /* ─── SCORE FINAL ─── */
+  #score-final{
+    background:var(--card-bg);border:1px solid var(--border);
+    border-radius:20px;padding:40px;margin-top:16px;
+    box-shadow:0 4px 24px rgba(0,0,0,.07);
+    text-align:center;
+  }
+  #score-final h2{font-family:'Playfair Display',serif;font-size:2rem;color:var(--rust);margin-bottom:8px;}
+  .big-score{font-family:'Playfair Display',serif;font-size:5rem;font-weight:900;color:var(--ink);line-height:1;}
+  .score-pct{font-size:1.1rem;color:var(--warm-gray);margin-bottom:24px;}
+  .score-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:24px 0;}
+  .score-item{background:var(--cream);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;}
+  .score-item .si-label{font-size:.8rem;color:var(--warm-gray);margin-bottom:4px;}
+  .score-item .si-val{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:var(--ink);}
+  .medal{font-size:3rem;margin-bottom:12px;}
+
+  @media(max-width:640px){
+    header{padding:32px 20px 28px;}
+    main{padding:24px 16px 60px;}
+    #nav{padding:0 10px;}
+    .options-grid{grid-template-columns:1fr;}
+    #toolbar{top:8px;right:8px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ CANVAS ══ -->
+<canvas id="draw-canvas"></canvas>
+
+<!-- ══ TOOLBAR ══ -->
+<div id="toolbar">
+  <!-- Lápiz -->
+  <button class="tool-btn" id="btn-pencil" title="Lápiz" onclick="setTool('pencil')">✏️</button>
+  <!-- Resaltador -->
+  <button class="tool-btn" id="btn-highlight" title="Resaltador" onclick="setTool('highlight')">🖊️</button>
+  <!-- Texto -->
+  <button class="tool-btn" id="btn-text" title="Escribir texto" onclick="setTool('text')">T</button>
+  <!-- Borrador -->
+  <button class="tool-btn" id="btn-eraser" title="Borrador" onclick="setTool('eraser')">🧹</button>
+  <div class="tb-sep"></div>
+  <!-- Color -->
+  <button class="tool-btn" id="btn-color" title="Color" onclick="togglePanel('color-row')">🎨</button>
+  <div id="color-row">
+    <div class="color-dot selected" style="background:#C1440E" data-color="#C1440E" onclick="pickColor(this)"></div>
+    <div class="color-dot" style="background:#1A1410" data-color="#1A1410" onclick="pickColor(this)"></div>
+    <div class="color-dot" style="background:#D4A843" data-color="#D4A843" onclick="pickColor(this)"></div>
+    <div class="color-dot" style="background:#2196F3" data-color="#2196F3" onclick="pickColor(this)"></div>
+    <div class="color-dot" style="background:#4CAF50" data-color="#4CAF50" onclick="pickColor(this)"></div>
+    <div class="color-dot" style="background:#E91E63" data-color="#E91E63" onclick="pickColor(this)"></div>
+  </div>
+  <!-- Tamaño -->
+  <button class="tool-btn" id="btn-size" title="Tamaño" onclick="togglePanel('size-row')">⭕</button>
+  <div id="size-row">
+    <div class="size-btn sel-size" data-size="3" style="width:10px;height:10px" onclick="pickSize(this)"></div>
+    <div class="size-btn" data-size="6" style="width:16px;height:16px" onclick="pickSize(this)"></div>
+    <div class="size-btn" data-size="14" style="width:26px;height:26px" onclick="pickSize(this)"></div>
+  </div>
+  <div class="tb-sep"></div>
+  <!-- Deshacer -->
+  <button class="tool-btn" title="Deshacer" onclick="undoStroke()">↩️</button>
+  <!-- Borrar todo -->
+  <button class="tool-btn" title="Borrar todo" onclick="clearAll()">🗑️</button>
+  <!-- Desactivar -->
+  <button class="tool-btn" id="btn-off" title="Desactivar lápiz" onclick="setTool(null)">✖️</button>
+</div>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="header-tag">Nivel A1.2 · Español para extranjeros</div>
+  <h1>Clase de Conversación<br>para Aleksandra</h1>
+  <p>Aprende a formular preguntas con confianza en situaciones reales de comunicación.</p>
+  <div class="header-meta">
+    <div class="meta-chip"><span>🇵🇱</span> Aleksandra — Polonia</div>
+    <div class="meta-chip"><span>🎯</span> Objetivo: Producir preguntas</div>
+    <div class="meta-chip"><span>📚</span> 6 ejercicios interactivos</div>
+  </div>
+</header>
+
+<!-- ══ NAV ══ -->
+<nav id="nav">
+  <button class="nav-tab active" onclick="showSection('intro',this)">📖 Introducción</button>
+  <button class="nav-tab" onclick="showSection('ej1',this)">E1 · Transformar</button>
+  <button class="nav-tab" onclick="showSection('ej2',this)">E2 · Completar</button>
+  <button class="nav-tab" onclick="showSection('ej3',this)">E3 · Entrevista</button>
+  <button class="nav-tab" onclick="showSection('ej4',this)">E4 · Errores</button>
+  <button class="nav-tab" onclick="showSection('ej5',this)">E5 · Situación</button>
+  <button class="nav-tab" onclick="showSection('ej6',this)">E6 · Cadena</button>
+  <button class="nav-tab" onclick="showSection('score',this)">🏆 Puntuación final</button>
+</nav>
+
+<main>
+
+<!-- ══ INTRO ══ -->
+<section id="intro" class="active">
+  <div class="intro-box">
+    <h2>¡Hola, Aleksandra! 👋</h2>
+    <p>Hoy vamos a practicar algo muy importante: <strong>hacer preguntas en español</strong>. Vas a hablar mucho y yo voy a escucharte. ¡No tengas miedo! Los errores son normales y aprendemos con ellos.</p>
+  </div>
+
+  <div class="grammar-card">
+    <h3>🔑 ¿Cómo formamos preguntas en español?</h3>
+    <p style="color:rgba(255,255,255,.8);margin-bottom:16px;">En español las preguntas son sencillas. Solo necesitas:</p>
+    <div style="background:rgba(255,255,255,.06);border-radius:10px;padding:16px;margin-bottom:16px;">
+      <div style="color:var(--gold);margin-bottom:8px;">📌 Estructura básica:</div>
+      <div style="font-size:1.05rem;">❓ Palabra interrogativa + <span style="color:var(--gold)">verbo</span> + complemento</div>
+    </div>
+    <div class="q-word-grid">
+      <div class="q-chip"><strong>¿Qué...?</strong> What</div>
+      <div class="q-chip"><strong>¿Quién...?</strong> Who</div>
+      <div class="q-chip"><strong>¿Dónde...?</strong> Where (ubicación)</div>
+      <div class="q-chip"><strong>¿Adónde...?</strong> Where to (movimiento)</div>
+      <div class="q-chip"><strong>¿Cuándo...?</strong> When</div>
+      <div class="q-chip"><strong>¿Por qué...?</strong> Why</div>
+      <div class="q-chip"><strong>¿Cómo...?</strong> How</div>
+      <div class="q-chip"><strong>¿Cuánto/a?</strong> How much</div>
+      <div class="q-chip"><strong>¿Cuántos/as?</strong> How many</div>
+      <div class="q-chip"><strong>¿A qué hora?</strong> At what time</div>
+    </div>
+  </div>
+
+  <div class="grammar-card" style="background:#1C3020;">
+    <h3>💡 ¿Dónde? vs. ¿Adónde? — diferencia clave</h3>
+    <p style="color:rgba(255,255,255,.8);margin-bottom:14px;">Esta diferencia es muy importante y natural en español:</p>
+    <table style="width:100%;border-collapse:collapse;font-size:.93rem;">
+      <tr style="border-bottom:1px solid rgba(255,255,255,.15);">
+        <th style="padding:8px;text-align:left;color:var(--gold)">¿Dónde? → lugar fijo (estar)</th>
+        <th style="padding:8px;text-align:left;color:var(--gold)">¿Adónde? → destino (ir, volver...)</th>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(255,255,255,.08);">
+        <td style="padding:8px">¿<strong>Dónde</strong> está el hotel?</td>
+        <td style="padding:8px">¿<strong>Adónde</strong> fuiste de vacaciones?</td>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(255,255,255,.08);">
+        <td style="padding:8px">¿<strong>Dónde</strong> vives?</td>
+        <td style="padding:8px">¿<strong>Adónde</strong> vas esta noche?</td>
+      </tr>
+      <tr>
+        <td style="padding:8px">¿<strong>Dónde</strong> trabajas?</td>
+        <td style="padding:8px">¿<strong>Adónde</strong> viajaste el verano pasado?</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="grammar-card" style="background:#2A2060;">
+    <h3>💼 Para hablar de profesiones</h3>
+    <p style="color:rgba(255,255,255,.8);margin-bottom:12px;">Evitamos <em style="color:#FF8A80">¿Qué eres?</em> — es poco natural. Usamos estas formas más naturales:</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div style="background:rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:.92rem;"><strong style="color:var(--gold)">✅ ¿A qué te dedicas?</strong><br><span style="color:rgba(255,255,255,.7)">What do you do?</span></div>
+      <div style="background:rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:.92rem;"><strong style="color:var(--gold)">✅ ¿Cuál es tu trabajo?</strong><br><span style="color:rgba(255,255,255,.7)">What's your job?</span></div>
+      <div style="background:rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:.92rem;"><strong style="color:var(--gold)">✅ ¿En qué trabajas?</strong><br><span style="color:rgba(255,255,255,.7)">What do you work as?</span></div>
+      <div style="background:rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:.92rem;"><strong style="color:var(--gold)">✅ ¿Cuál es tu profesión?</strong><br><span style="color:rgba(255,255,255,.7)">What's your profession?</span></div>
+    </div>
+  </div>
+
+  <div class="intro-box" style="border-left:4px solid var(--rust);">
+    <h2>⚠️ Recuerda: ¡NO necesitas el sujeto!</h2>
+    <p>En español el verbo ya incluye el sujeto. Por eso decimos:</p>
+    <p style="margin-top:6px;">❌ <del>¿Dónde tú trabajas?</del></p>
+    <p>✅ <strong>¿Dónde trabajas?</strong></p>
+    <p style="margin-top:8px;color:var(--warm-gray);font-size:.9rem;">Solo usamos el sujeto para enfatizar o contrastar: <em>¿Dónde trabajas <strong>tú</strong> (y no él)?</em></p>
+  </div>
+
+  <div style="text-align:center;margin-top:32px;">
+    <button class="btn btn-primary" onclick="showSection('ej1',document.querySelectorAll('.nav-tab')[1])">Empezar Ejercicio 1 →</button>
+  </div>
+</section>
+
+<!-- ══ EJ1 ══ -->
+<section id="ej1">
+  <div class="sec-header">
+    <div class="sec-num">1</div>
+    <div>
+      <h2>Transforma las frases en preguntas</h2>
+      <p>Lee la afirmación y escribe la pregunta más lógica. Puedes rehacer tu respuesta si lo necesitas.</p>
+    </div>
+  </div>
+  <div class="score-badge">Puntuación: <span class="score-num" id="score1">0</span> / 15</div>
+  <div class="progress-wrap"><div class="progress-label">Progreso</div><div class="progress-bar"><div class="progress-fill" id="prog1" style="width:0%"></div></div></div>
+  <div id="ej1-items"></div>
+</section>
+
+<!-- ══ EJ2 ══ -->
+<section id="ej2">
+  <div class="sec-header">
+    <div class="sec-num">2</div>
+    <div>
+      <h2>Elige la palabra interrogativa correcta</h2>
+      <p>Selecciona la opción que completa mejor cada pregunta.</p>
+    </div>
+  </div>
+  <div class="score-badge">Puntuación: <span class="score-num" id="score2">0</span> / 15</div>
+  <div class="progress-wrap"><div class="progress-label">Progreso</div><div class="progress-bar"><div class="progress-fill" id="prog2" style="width:0%"></div></div></div>
+  <div id="ej2-items"></div>
+</section>
+
+<!-- ══ EJ3 ══ -->
+<section id="ej3">
+  <div class="sec-header">
+    <div class="sec-num">3</div>
+    <div>
+      <h2>Entrevista al profesor</h2>
+      <p>El profesor te da una respuesta. Escribe la pregunta que la provocó.</p>
+    </div>
+  </div>
+  <div class="score-badge">Puntuación: <span class="score-num" id="score3">0</span> / 15</div>
+  <div class="progress-wrap"><div class="progress-label">Progreso</div><div class="progress-bar"><div class="progress-fill" id="prog3" style="width:0%"></div></div></div>
+  <div id="ej3-items"></div>
+</section>
+
+<!-- ══ EJ4 ══ -->
+<section id="ej4">
+  <div class="sec-header">
+    <div class="sec-num">4</div>
+    <div>
+      <h2>Detecta y corrige el error</h2>
+      <p>Estas preguntas tienen errores típicos. ¡Corrígelas!</p>
+    </div>
+  </div>
+  <div class="score-badge">Puntuación: <span class="score-num" id="score4">0</span> / 15</div>
+  <div class="progress-wrap"><div class="progress-label">Progreso</div><div class="progress-bar"><div class="progress-fill" id="prog4" style="width:0%"></div></div></div>
+  <div id="ej4-items"></div>
+</section>
+
+<!-- ══ EJ5 ══ -->
+<section id="ej5">
+  <div class="sec-header">
+    <div class="sec-num">5</div>
+    <div>
+      <h2>Conversación guiada</h2>
+      <p>Elige una situación y practica haciendo preguntas. El profesor solo responde cuando tú preguntas.</p>
+    </div>
+  </div>
+  <div id="ej5-selector">
+    <p style="margin-bottom:16px;color:var(--warm-gray);">Elige una situación:</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+      <button class="opt-btn" onclick="startSituation(0)">✈️ Hablar sobre un viaje</button>
+      <button class="opt-btn" onclick="startSituation(1)">🏨 Reservar un hotel</button>
+      <button class="opt-btn" onclick="startSituation(2)">👤 Conocer a alguien nuevo</button>
+      <button class="opt-btn" onclick="startSituation(3)">🏢 Compañero de trabajo</button>
+      <button class="opt-btn" onclick="startSituation(4)">🗺️ Pedir cómo llegar</button>
+      <button class="opt-btn" onclick="startSituation(5)">🩺 Ir al médico</button>
+    </div>
+  </div>
+  <div id="ej5-chat" style="display:none;">
+    <div class="situation-card" id="sit-card"></div>
+    <div class="chat-area" id="chat5"></div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="input5" placeholder="Escribe tu pregunta aquí..." onkeydown="if(event.key==='Enter')sendChat5()"/>
+      <button class="btn btn-primary" onclick="sendChat5()">Enviar</button>
+      <button class="btn btn-ghost btn-sm" onclick="resetSit5()">← Volver</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══ EJ6 ══ -->
+<section id="ej6">
+  <div class="sec-header">
+    <div class="sec-num">6</div>
+    <div>
+      <h2>Cadena de preguntas</h2>
+      <p>El profesor dice algo. Haz la pregunta correcta. ¡Y seguimos la cadena!</p>
+    </div>
+  </div>
+  <div class="situation-card">
+    <h3>💬 Respuesta del profesor:</h3>
+    <p id="chain-prompt" style="font-size:1.05rem;color:#fff;margin-top:4px;"></p>
+  </div>
+  <p id="chain-counter" style="font-size:.88rem;color:var(--warm-gray);margin-bottom:12px;"></p>
+  <div class="chat-area" id="chat6"></div>
+  <div class="chat-input-row">
+    <input class="chat-input" id="input6" placeholder="¿Cuál es tu pregunta?" onkeydown="if(event.key==='Enter')sendChain()"/>
+    <button class="btn btn-primary" onclick="sendChain()">Enviar</button>
+  </div>
+</section>
+
+<!-- ══ SCORE FINAL ══ -->
+<section id="score">
+  <div class="sec-header">
+    <div class="sec-num">🏆</div>
+    <div>
+      <h2>Puntuación Final</h2>
+      <p>Resumen de todos tus ejercicios.</p>
+    </div>
+  </div>
+  <div id="score-final">
+    <div class="medal" id="score-medal">🎓</div>
+    <div class="big-score" id="score-pct-num">—</div>
+    <div class="score-pct">sobre 100 puntos</div>
+    <div id="score-message" style="font-size:1rem;color:var(--warm-gray);max-width:480px;margin:0 auto 24px;"></div>
+    <div class="score-grid" id="score-detail"></div>
+    <button class="btn btn-primary" onclick="calcFinalScore()">🔄 Recalcular</button>
+  </div>
+</section>
+
+</main>
+
+<script>
+// ════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════
+function showSection(id, tab) {
+  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(tab) tab.classList.add('active');
+  if(id==='score') calcFinalScore();
+}
+
+// ════════════════════════════════════════
+//  DRAW SYSTEM — precise position fix
+// ════════════════════════════════════════
+const canvas = document.getElementById('draw-canvas');
+const ctx = canvas.getContext('2d');
+let activeTool = null; // 'pencil' | 'highlight' | 'text' | 'eraser' | null
+let drawColor = '#C1440E', drawSize = 3;
+let isDrawing = false;
+let strokes = []; // for undo
+let currentStroke = null;
+// Text input overlay
+let textInput = null;
+
+function resizeCanvas() {
+  // Preserve drawing
+  const tmp = document.createElement('canvas');
+  tmp.width = canvas.width; tmp.height = canvas.height;
+  tmp.getContext('2d').drawImage(canvas,0,0);
+  canvas.width = window.innerWidth;
+  canvas.height = Math.max(document.body.scrollHeight, window.innerHeight);
+  ctx.drawImage(tmp,0,0);
+}
+window.addEventListener('resize', ()=>setTimeout(resizeCanvas,100));
+document.addEventListener('DOMContentLoaded', resizeCanvas);
+// Re-check height on scroll/resize in case page grows
+const ro = new ResizeObserver(()=>setTimeout(resizeCanvas,100));
+ro.observe(document.body);
+
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  // Account for devicePixelRatio and scroll
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  // Canvas is fixed, so clientX/Y maps directly to canvas coords
+  return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function setTool(tool) {
+  activeTool = tool;
+  ['pencil','highlight','text','eraser'].forEach(t=>{
+    const b = document.getElementById('btn-'+t);
+    if(b) b.classList.toggle('active-tool', t===tool);
+  });
+  document.getElementById('btn-off').classList.toggle('active-tool', !tool);
+  if(tool) {
+    canvas.classList.add('active');
+    canvas.style.cursor = tool==='text' ? 'text' : (tool==='eraser'?'cell':'crosshair');
+  } else {
+    canvas.classList.remove('active');
+    canvas.style.cursor = 'default';
+    if(textInput) { textInput.remove(); textInput=null; }
+  }
+}
+
+function togglePanel(id) {
+  document.getElementById('color-row').classList.toggle('visible', id==='color-row' && !document.getElementById('color-row').classList.contains('visible'));
+  document.getElementById('size-row').classList.toggle('visible', id==='size-row' && !document.getElementById('size-row').classList.contains('visible'));
+  if(id!=='color-row') document.getElementById('color-row').classList.remove('visible');
+  if(id!=='size-row') document.getElementById('size-row').classList.remove('visible');
+}
+function pickColor(el) {
+  drawColor = el.dataset.color;
+  document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function pickSize(el) {
+  drawSize = parseInt(el.dataset.size);
+  document.querySelectorAll('.size-btn').forEach(d=>d.classList.remove('sel-size'));
+  el.classList.add('sel-size');
+}
+function clearAll() { ctx.clearRect(0,0,canvas.width,canvas.height); strokes=[]; }
+function undoStroke() {
+  if(strokes.length===0) return;
+  strokes.pop();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  strokes.forEach(s=>replayStroke(s));
+}
+function replayStroke(s) {
+  if(s.type==='text') {
+    ctx.save();
+    ctx.font = `bold ${s.size*4+14}px 'DM Sans',sans-serif`;
+    ctx.fillStyle = s.color;
+    ctx.globalAlpha = 1;
+    ctx.fillText(s.text, s.x, s.y);
+    ctx.restore();
+    return;
+  }
+  if(s.points.length<2) return;
+  ctx.save();
+  if(s.type==='highlight') {
+    ctx.globalAlpha=0.35;
+    ctx.globalCompositeOperation='multiply';
+    ctx.lineWidth = s.size*4;
+    ctx.strokeStyle = s.color;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'square';
+  } else {
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    ctx.lineWidth = s.size;
+    ctx.strokeStyle = s.color;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  }
+  ctx.beginPath();
+  ctx.moveTo(s.points[0].x, s.points[0].y);
+  for(let i=1;i<s.points.length;i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// — Mouse events —
+canvas.addEventListener('mousedown', e=>{
+  if(!activeTool) return;
+  if(activeTool==='text') { placeTextInput(getCanvasPos(e)); return; }
+  isDrawing=true;
+  const p = getCanvasPos(e);
+  if(activeTool==='eraser') {
+    eraseAt(p); return;
+  }
+  currentStroke = { type:activeTool, color:drawColor, size:drawSize, points:[p] };
+  ctx.save();
+  if(activeTool==='highlight'){ctx.globalAlpha=0.35;ctx.globalCompositeOperation='multiply';ctx.lineWidth=drawSize*4;ctx.strokeStyle=drawColor;ctx.lineJoin='round';ctx.lineCap='square';}
+  else{ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.lineWidth=drawSize;ctx.strokeStyle=drawColor;ctx.lineJoin='round';ctx.lineCap='round';}
+  ctx.beginPath(); ctx.moveTo(p.x,p.y);
+  ctx.restore();
+});
+
+canvas.addEventListener('mousemove', e=>{
+  if(!isDrawing||!activeTool||activeTool==='text') return;
+  const p = getCanvasPos(e);
+  if(activeTool==='eraser'){ eraseAt(p); return; }
+  currentStroke.points.push(p);
+  ctx.save();
+  if(activeTool==='highlight'){ctx.globalAlpha=0.35;ctx.globalCompositeOperation='multiply';ctx.lineWidth=drawSize*4;ctx.strokeStyle=drawColor;ctx.lineJoin='round';ctx.lineCap='square';}
+  else{ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.lineWidth=drawSize;ctx.strokeStyle=drawColor;ctx.lineJoin='round';ctx.lineCap='round';}
+  const pts = currentStroke.points;
+  const prev = pts[pts.length-2];
+  ctx.beginPath(); ctx.moveTo(prev.x,prev.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+  ctx.restore();
+});
+
+canvas.addEventListener('mouseup', ()=>{ if(currentStroke){strokes.push(currentStroke);currentStroke=null;} isDrawing=false; });
+canvas.addEventListener('mouseleave', ()=>{ if(currentStroke){strokes.push(currentStroke);currentStroke=null;} isDrawing=false; });
+
+// — Touch events —
+canvas.addEventListener('touchstart',e=>{ e.preventDefault(); if(!activeTool)return; if(activeTool==='text'){placeTextInput(getCanvasPos(e));return;} isDrawing=true; const p=getCanvasPos(e); if(activeTool==='eraser'){eraseAt(p);return;} currentStroke={type:activeTool,color:drawColor,size:drawSize,points:[p]}; },{passive:false});
+canvas.addEventListener('touchmove',e=>{ e.preventDefault(); if(!isDrawing||!activeTool)return; const p=getCanvasPos(e); if(activeTool==='eraser'){eraseAt(p);return;} currentStroke.points.push(p); ctx.save(); if(activeTool==='highlight'){ctx.globalAlpha=0.35;ctx.globalCompositeOperation='multiply';ctx.lineWidth=drawSize*4;ctx.strokeStyle=drawColor;}else{ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.lineWidth=drawSize;ctx.strokeStyle=drawColor;} ctx.lineJoin='round';ctx.lineCap='round'; const pts=currentStroke.points; const prev=pts[pts.length-2]; ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.restore(); },{passive:false});
+canvas.addEventListener('touchend',()=>{ if(currentStroke){strokes.push(currentStroke);currentStroke=null;} isDrawing=false; });
+
+function eraseAt(p) {
+  const r = drawSize*8;
+  ctx.clearRect(p.x-r,p.y-r,r*2,r*2);
+  // Also remove strokes in that area (approximate)
+}
+
+function placeTextInput(p) {
+  if(textInput) { textInput.remove(); }
+  const inp = document.createElement('input');
+  inp.type='text';
+  inp.placeholder='Escribe aquí...';
+  Object.assign(inp.style,{
+    position:'fixed',
+    left: p.x+'px', top: p.y+'px',
+    zIndex:'10001',
+    font:`bold ${drawSize*4+14}px 'DM Sans',sans-serif`,
+    color: drawColor,
+    background:'rgba(255,255,255,.85)',
+    border:'2px dashed '+drawColor,
+    borderRadius:'6px',
+    padding:'2px 8px',
+    outline:'none',
+    minWidth:'80px',
+    backdropFilter:'blur(4px)',
+  });
+  document.body.appendChild(inp);
+  inp.focus();
+  textInput = inp;
+  inp.addEventListener('keydown', e=>{
+    if(e.key==='Enter'||e.key==='Escape'){
+      const txt = inp.value.trim();
+      if(txt) {
+        ctx.save();
+        ctx.font=`bold ${drawSize*4+14}px 'DM Sans',sans-serif`;
+        ctx.fillStyle=drawColor;
+        ctx.globalAlpha=1;
+        ctx.fillText(txt, p.x, p.y+20);
+        ctx.restore();
+        strokes.push({type:'text',color:drawColor,size:drawSize,text:txt,x:p.x,y:p.y+20});
+      }
+      inp.remove(); textInput=null;
+    }
+  });
+  inp.addEventListener('blur', ()=>{ inp.remove(); textInput=null; });
+}
+
+// ════════════════════════════════════════
+//  SCORING SYSTEM
+// ════════════════════════════════════════
+const scores  = {1:0,2:0,3:0,4:0};
+const totals  = {1:15,2:15,3:15,4:15};
+const done    = {1:{},2:{},3:{},4:{}};
+let wrongCount= {1:0,2:0,3:0,4:0};
+
+function updateScore(ej,scoreId,progId) {
+  document.getElementById(scoreId).textContent = scores[ej];
+  document.getElementById(progId).style.width = (scores[ej]/totals[ej]*100)+'%';
+}
+
+function calcFinalScore() {
+  const exData = [
+    {label:'E1 · Transformar',  s:scores[1], t:totals[1]},
+    {label:'E2 · Completar',    s:scores[2], t:totals[2]},
+    {label:'E3 · Entrevista',   s:scores[3], t:totals[3]},
+    {label:'E4 · Errores',      s:scores[4], t:totals[4]},
+  ];
+  const totalCorr = exData.reduce((a,b)=>a+b.s,0);
+  const totalPos  = exData.reduce((a,b)=>a+b.t,0);
+  const pct = Math.round(totalCorr/totalPos*100);
+  document.getElementById('score-pct-num').textContent = pct;
+  document.getElementById('score-medal').textContent = pct>=90?'🥇':pct>=70?'🥈':pct>=50?'🥉':'📚';
+  const msgs = [
+    [90,'¡Excelente, Aleksandra! Dominas la formación de preguntas. ¡Sigue así!'],
+    [70,'¡Muy bien! Ya formulas preguntas con confianza. Un poco más de práctica y serás perfecta.'],
+    [50,'¡Buen trabajo! Vas por buen camino. Repasa los ejercicios donde tuviste dudas.'],
+    [0, 'No te preocupes, ¡aprender lleva tiempo! Vuelve a repasar la introducción y vuelve a intentarlo.']
+  ];
+  const msg = msgs.find(m=>pct>=m[0]);
+  document.getElementById('score-message').textContent = msg[1];
+  const grid = document.getElementById('score-detail');
+  grid.innerHTML = exData.map(d=>`
+    <div class="score-item">
+      <div class="si-label">${d.label}</div>
+      <div class="si-val">${d.s} / ${d.t}</div>
+      <div style="font-size:.75rem;color:var(--warm-gray)">${Math.round(d.s/d.t*100)}%</div>
+    </div>
+  `).join('')+`
+    <div class="score-item" style="background:var(--ink);border-color:var(--ink);">
+      <div class="si-label" style="color:rgba(255,255,255,.6)">Total</div>
+      <div class="si-val" style="color:var(--gold)">${totalCorr} / ${totalPos}</div>
+      <div style="font-size:.75rem;color:rgba(255,255,255,.5)">${pct}%</div>
+    </div>
+  `;
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 1 — TRANSFORM
+// ════════════════════════════════════════
+const ej1Data = [
+  { aff:"Trabajo en un hospital.", hint:"¿Dónde...?", key:"¿Dónde trabajas?", alt:["dónde trabajas"], tip:"Pregunta por el lugar con ¿Dónde?" },
+  { aff:"Me dedico a la enseñanza.", hint:"¿A qué te dedicas? / ¿En qué trabajas?", key:"¿A qué te dedicas?", alt:["a qué te dedicas","en qué trabajas","cuál es tu trabajo","cuál es tu profesión"], tip:"Para preguntar la profesión: ¿A qué te dedicas? o ¿En qué trabajas?" },
+  { aff:"Vivo en Madrid.", hint:"¿Dónde...?", key:"¿Dónde vives?", alt:["dónde vives"], tip:"Para el lugar de residencia: ¿Dónde vives?" },
+  { aff:"Fui de vacaciones a México.", hint:"¿Adónde...?", key:"¿Adónde fuiste de vacaciones?", alt:["adónde fuiste","adónde fuiste de vacaciones","a dónde fuiste"], tip:"Para preguntar el destino de un viaje usamos ¿Adónde fuiste?" },
+  { aff:"Comí paella ayer.", hint:"¿Qué...?", key:"¿Qué comiste ayer?", alt:["qué comiste"], tip:"¿Qué comiste? — pretérito indefinido de comer." },
+  { aff:"Llegué a las ocho.", hint:"¿A qué hora...?", key:"¿A qué hora llegaste?", alt:["a qué hora llegaste","cuándo llegaste"], tip:"Para preguntar la hora: ¿A qué hora llegaste?" },
+  { aff:"Tengo dos hermanos.", hint:"¿Cuántos...?", key:"¿Cuántos hermanos tienes?", alt:["cuántos hermanos tienes"], tip:"Para cantidad: ¿Cuántos hermanos tienes?" },
+  { aff:"El hotel está al lado del parque.", hint:"¿Dónde...? (ubicación)", key:"¿Dónde está el hotel?", alt:["dónde está el hotel","dónde está"], tip:"Para preguntar la ubicación de algo: ¿Dónde está?" },
+  { aff:"Estudio español porque me gusta mucho.", hint:"¿Por qué...?", key:"¿Por qué estudias español?", alt:["por qué estudias español","por qué estudias"], tip:"Para la razón: ¿Por qué...?" },
+  { aff:"Fui al aeropuerto con mi hermana.", hint:"¿Con quién...?", key:"¿Con quién fuiste al aeropuerto?", alt:["con quién fuiste"], tip:"Para el acompañante: ¿Con quién fuiste?" },
+  { aff:"El viaje duró tres horas.", hint:"¿Cuánto tiempo...?", key:"¿Cuánto tiempo duró el viaje?", alt:["cuánto tiempo duró","cuánto duró"], tip:"Para la duración: ¿Cuánto tiempo duró?" },
+  { aff:"El supermercado está entre el banco y la farmacia.", hint:"¿Dónde...? (ubicación)", key:"¿Dónde está el supermercado?", alt:["dónde está el supermercado","dónde está"], tip:"Para preguntar la posición de un lugar: ¿Dónde está?" },
+  { aff:"Hay una farmacia cerca de aquí.", hint:"¿Dónde...?", key:"¿Dónde hay una farmacia?", alt:["dónde hay una farmacia"], tip:"¿Dónde hay...? para preguntar la existencia de un lugar." },
+  { aff:"Ella es la guía turística del grupo.", hint:"¿Quién...?", key:"¿Quién es la guía turística?", alt:["quién es la guía","quién es la guía turística"], tip:"Para preguntar la identidad de una persona: ¿Quién es?" },
+  { aff:"El billete de tren costó cuarenta euros.", hint:"¿Cuánto...?", key:"¿Cuánto costó el billete de tren?", alt:["cuánto costó el billete","cuánto costó"], tip:"Para preguntar el precio: ¿Cuánto costó?" },
+];
+
+function buildEj1() {
+  const cont = document.getElementById('ej1-items');
+  ej1Data.forEach((item,i) => {
+    const d = document.createElement('div');
+    d.className='ex-card'; d.id='ej1-'+i;
+    d.innerHTML=`
+      <div class="ex-num">Frase ${i+1} de 15</div>
+      <div class="affirmation">📢 "${item.aff}"</div>
+      <p>Escribe la pregunta más lógica:</p>
+      <p style="font-size:.85rem;color:var(--warm-gray);margin-bottom:8px;">Pista: ${item.hint}</p>
+      <input class="answer-input" id="ans1-${i}" placeholder="¿...?" onkeydown="if(event.key==='Enter')checkEj1(${i})"/>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="checkEj1(${i})">Comprobar</button>
+        <button class="btn btn-warn btn-sm" id="redo1-${i}" onclick="redoEj1(${i})" style="display:none">↩ Rehacer</button>
+        <button class="btn btn-ghost btn-sm" onclick="showHint1(${i})">💡 Ver respuesta</button>
+      </div>
+      <div class="hint-box" id="hint1-${i}">✅ Posible respuesta: <strong>${item.key}</strong></div>
+      <div class="feedback" id="fb1-${i}"></div>
+    `;
+    cont.appendChild(d);
+  });
+}
+
+function showHint1(i) { document.getElementById('hint1-'+i).classList.toggle('show'); }
+
+function checkEj1(i) {
+  const inp = document.getElementById('ans1-'+i);
+  const val = inp.value.trim().toLowerCase().replace(/[¿?]/g,'');
+  const item = ej1Data[i];
+  const isOk = item.alt.some(a=>val.includes(a));
+  const fb = document.getElementById('fb1-'+i);
+  if(isOk) {
+    inp.classList.remove('incorrect'); inp.classList.add('correct');
+    fb.className='feedback show ok';
+    fb.innerHTML=`<strong>✅ ¡Muy bien!</strong> Tu pregunta es correcta.`;
+    document.getElementById('redo1-'+i).style.display='inline-flex';
+    if(!done[1][i]){scores[1]++;done[1][i]=true;updateScore(1,'score1','prog1');}
+  } else {
+    inp.classList.remove('correct'); inp.classList.add('incorrect');
+    fb.className='feedback show nok';
+    fb.innerHTML=`<strong>❌ Casi...</strong> Recuerda: <em>${item.key}</em><br><small>💡 ${item.tip}</small>`;
+    document.getElementById('redo1-'+i).style.display='inline-flex';
+    if(!wrongCount[1]) wrongCount[1]=0; wrongCount[1]++;
+  }
+}
+
+function redoEj1(i) {
+  const inp = document.getElementById('ans1-'+i);
+  inp.value=''; inp.className='answer-input'; inp.focus();
+  document.getElementById('fb1-'+i).className='feedback';
+  document.getElementById('redo1-'+i).style.display='none';
+  document.getElementById('hint1-'+i).classList.remove('show');
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 2 — FILL
+// ════════════════════════════════════════
+const ej2Data = [
+  { sentence:"_____ estudias español?", options:["¿Cuándo","¿Por qué","¿Dónde","¿Cómo"], correct:1, explanation:"¿Por qué? pregunta la razón o motivación." },
+  { sentence:"_____ es tu profesora de español?", options:["¿Dónde","¿Cuándo","¿Quién","¿Qué"], correct:2, explanation:"¿Quién? pregunta por personas." },
+  { sentence:"_____ llegaste ayer?", options:["¿A qué hora","¿Dónde","¿Por qué","¿Quién"], correct:0, explanation:"¿A qué hora? pregunta el momento exacto." },
+  { sentence:"_____ está el banco más cercano?", options:["¿Cuándo","¿Cómo","¿Dónde","¿Cuántos"], correct:2, explanation:"¿Dónde? pregunta la ubicación de algo estático." },
+  { sentence:"_____ hermanos tienes?", options:["¿Cuántos","¿Cuándo","¿Quién","¿Qué"], correct:0, explanation:"¿Cuántos? pregunta cantidad (plural masculino)." },
+  { sentence:"_____ te llamas?", options:["¿Dónde","¿Cómo","¿Cuándo","¿Por qué"], correct:1, explanation:"¿Cómo te llamas? es la forma estándar de preguntar el nombre." },
+  { sentence:"_____ comiste ayer?", options:["¿Dónde","¿Cuándo","¿Qué","¿Quién"], correct:2, explanation:"¿Qué? pregunta por una cosa o acción concreta." },
+  { sentence:"_____ fuiste de vacaciones?", options:["¿Quién","¿Adónde","¿Por qué","¿Cuánto"], correct:1, explanation:"¿Adónde fuiste? pregunta el destino del viaje (movimiento)." },
+  { sentence:"_____ cuesta este billete?", options:["¿Cuánto","¿Cómo","¿Cuántos","¿Dónde"], correct:0, explanation:"¿Cuánto cuesta? pregunta el precio." },
+  { sentence:"_____ vives en Madrid?", options:["¿Cuánto","¿Dónde","¿Cuántos","¿Desde cuándo"], correct:3, explanation:"¿Desde cuándo? pregunta el inicio de una situación." },
+  { sentence:"_____ es tu ciudad favorita?", options:["¿Quién","¿Cuál","¿Dónde","¿Cuándo"], correct:1, explanation:"¿Cuál? se usa para elegir entre opciones." },
+  { sentence:"_____ fue tu viaje?", options:["¿Dónde","¿Cómo","¿Cuándo","¿Qué"], correct:1, explanation:"¿Cómo fue? pregunta la calidad o la experiencia general." },
+  { sentence:"_____ personas hay en tu familia?", options:["¿Cuántas","¿Cómo","¿Dónde","¿Qué"], correct:0, explanation:"¿Cuántas? (femenino plural) porque 'personas' es femenino." },
+  { sentence:"_____ es esa chica de allí?", options:["¿Cómo","¿Dónde","¿Quién","¿Cuándo"], correct:2, explanation:"¿Quién es? pregunta la identidad de una persona." },
+  { sentence:"_____ empezaste a trabajar aquí?", options:["¿Dónde","¿Cómo","¿Cuándo","¿Cuánto"], correct:2, explanation:"¿Cuándo? pregunta el momento en que algo ocurrió." },
+];
+
+function buildEj2() {
+  const cont = document.getElementById('ej2-items');
+  ej2Data.forEach((item,i) => {
+    const d = document.createElement('div');
+    d.className='ex-card'; d.id='ej2-'+i;
+    const opts = item.options.map((o,j)=>
+      `<button class="opt-btn" id="opt2-${i}-${j}" onclick="checkEj2(${i},${j})">${o}</button>`
+    ).join('');
+    d.innerHTML=`
+      <div class="ex-num">Pregunta ${i+1} de 15</div>
+      <p style="font-size:1.05rem;margin-bottom:14px;">Completa: <strong>${item.sentence}</strong></p>
+      <div class="options-grid">${opts}</div>
+      <div class="feedback" id="fb2-${i}"></div>
+    `;
+    cont.appendChild(d);
+  });
+}
+
+function checkEj2(i,j) {
+  if(done[2][i]) return;
+  const item = ej2Data[i];
+  const btns = document.querySelectorAll(`[id^="opt2-${i}-"]`);
+  btns.forEach(b=>b.disabled=true);
+  const fb = document.getElementById('fb2-'+i);
+  if(j===item.correct) {
+    btns[j].classList.add('opt-correct');
+    fb.className='feedback show ok';
+    fb.innerHTML=`<strong>✅ ¡Correcto!</strong> ${item.explanation}`;
+    scores[2]++; done[2][i]=true; updateScore(2,'score2','prog2');
+  } else {
+    btns[j].classList.add('opt-wrong');
+    btns[item.correct].classList.add('opt-correct');
+    fb.className='feedback show nok';
+    fb.innerHTML=`<strong>❌ No exactamente.</strong> La respuesta es <em>${item.options[item.correct]}</em>. ${item.explanation}`;
+    done[2][i]=true;
+  }
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 3 — INTERVIEW (15 items, diverse)
+// ════════════════════════════════════════
+const ej3Data = [
+  // Viajes
+  { answer:'Fui a Ámsterdam el mes pasado.', hint:'¿Adónde...?', possibles:['adónde fuiste','a dónde fuiste'], key:'¿Adónde fuiste el mes pasado?' },
+  { answer:'Viajé en tren. Fue muy cómodo.', hint:'¿Cómo...?', possibles:['cómo viajaste','en qué viajaste'], key:'¿Cómo viajaste?' },
+  { answer:'Estuve allí cinco días.', hint:'¿Cuántos días...?', possibles:['cuántos días estuviste','cuánto tiempo estuviste'], key:'¿Cuántos días estuviste allí?' },
+  { answer:'Fui con unos amigos de la universidad.', hint:'¿Con quién...?', possibles:['con quién fuiste'], key:'¿Con quién fuiste?' },
+  { answer:'Lo más bonito fue el barrio de los canales.', hint:'¿Qué fue lo más bonito?', possibles:['qué fue lo más bonito','qué te gustó más','qué fue lo mejor'], key:'¿Qué fue lo más bonito?' },
+  // Supermercado / compras
+  { answer:'Compré leche, fruta y pan integral.', hint:'¿Qué...?', possibles:['qué compraste'], key:'¿Qué compraste?' },
+  { answer:'El supermercado está justo al lado de correos.', hint:'¿Dónde...? (ubicación)', possibles:['dónde está el supermercado','dónde está'], key:'¿Dónde está el supermercado?' },
+  { answer:'Gasté unos treinta euros en total.', hint:'¿Cuánto...?', possibles:['cuánto gastaste','cuánto te costó'], key:'¿Cuánto gastaste?' },
+  { answer:'El supermercado cierra a las diez de la noche.', hint:'¿A qué hora...?', possibles:['a qué hora cierra','cuándo cierra'], key:'¿A qué hora cierra el supermercado?' },
+  // Pedir cómo llegar
+  { answer:'La estación de metro está a cinco minutos andando.', hint:'¿Dónde...? / ¿A cuántos minutos...?', possibles:['dónde está la estación','cuánto tiempo se tarda','a cuántos minutos'], key:'¿Dónde está la estación de metro?' },
+  { answer:'Tienes que girar a la derecha en el semáforo.', hint:'¿Qué tengo que hacer?', possibles:['qué tengo que hacer','qué debo hacer','cómo llego'], key:'¿Qué tengo que hacer para llegar?' },
+  { answer:'Sí, puedes coger el autobús número doce.', hint:'¿Puedo ir en autobús?', possibles:['puedo ir en autobús','hay algún autobús','qué autobús'], key:'¿Puedo ir en autobús?' },
+  // Trabajo / vida diaria
+  { answer:'Empecé a trabajar aquí hace tres años.', hint:'¿Cuándo...?', possibles:['cuándo empezaste'], key:'¿Cuándo empezaste a trabajar aquí?' },
+  { answer:'Mi jefe se llama Rodrigo. Es muy simpático.', hint:'¿Cómo se llama...?', possibles:['cómo se llama tu jefe','cómo se llama'], key:'¿Cómo se llama tu jefe?' },
+  { answer:'Vivo en este barrio desde hace dos años.', hint:'¿Desde cuándo...?', possibles:['desde cuándo vives','desde cuándo'], key:'¿Desde cuándo vives en este barrio?' },
+];
+
+function buildEj3() {
+  const cont = document.getElementById('ej3-items');
+  ej3Data.forEach((item,i) => {
+    const d = document.createElement('div');
+    d.className='ex-card'; d.id='ej3-'+i;
+    d.innerHTML=`
+      <div class="ex-num">Respuesta ${i+1} de 15</div>
+      <div class="teacher-says">👨‍🏫 El profesor dice: <strong>"${item.answer}"</strong></div>
+      <p>¿Qué pregunta hiciste? <em style="font-size:.85rem;color:var(--warm-gray)">(Pista: ${item.hint})</em></p>
+      <input class="answer-input" id="ans3-${i}" placeholder="¿...?" onkeydown="if(event.key==='Enter')checkEj3(${i})"/>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="checkEj3(${i})">Comprobar</button>
+        <button class="btn btn-warn btn-sm" id="redo3-${i}" onclick="redoEj3(${i})" style="display:none">↩ Rehacer</button>
+      </div>
+      <div class="feedback" id="fb3-${i}"></div>
+    `;
+    cont.appendChild(d);
+  });
+}
+
+function checkEj3(i) {
+  const inp = document.getElementById('ans3-'+i);
+  const val = inp.value.trim().toLowerCase().replace(/[¿?]/g,'');
+  const item = ej3Data[i];
+  const isOk = item.possibles.some(p=>val.includes(p));
+  const fb = document.getElementById('fb3-'+i);
+  if(isOk) {
+    inp.classList.remove('incorrect'); inp.classList.add('correct');
+    fb.className='feedback show ok';
+    fb.innerHTML=`<strong>✅ ¡Perfecta pregunta!</strong>`;
+    document.getElementById('redo3-'+i).style.display='inline-flex';
+    if(!done[3][i]){scores[3]++;done[3][i]=true;updateScore(3,'score3','prog3');}
+  } else {
+    inp.classList.remove('correct'); inp.classList.add('incorrect');
+    fb.className='feedback show nok';
+    fb.innerHTML=`<strong>❌ Intenta de nuevo.</strong> Una posible pregunta: <em>${item.key}</em>`;
+    document.getElementById('redo3-'+i).style.display='inline-flex';
+  }
+}
+function redoEj3(i){
+  const inp=document.getElementById('ans3-'+i);
+  inp.value='';inp.className='answer-input';inp.focus();
+  document.getElementById('fb3-'+i).className='feedback';
+  document.getElementById('redo3-'+i).style.display='none';
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 4 — ERRORS
+// ════════════════════════════════════════
+const ej4Data = [
+  { wrong:'¿Dónde tú trabajas?', correct:'¿Dónde trabajas?', tip:'En español el pronombre sujeto es redundante. El verbo ya lo incluye.' },
+  { wrong:'¿Qué hace tú?', correct:'¿A qué te dedicas?', tip:'Para profesiones es más natural: ¿A qué te dedicas? o ¿En qué trabajas?' },
+  { wrong:'¿Por qué tú estudias español?', correct:'¿Por qué estudias español?', tip:'Elimina "tú"; el verbo en 2ª persona ya incluye el sujeto.' },
+  { wrong:'¿Cuántos años tienes tú?', correct:'¿Cuántos años tienes?', tip:'El pronombre sujeto es innecesario en preguntas directas.' },
+  { wrong:'¿Que comes hoy?', correct:'¿Qué comes hoy?', tip:'Las palabras interrogativas llevan tilde: ¿Qué?' },
+  { wrong:'¿Donde está el hotel?', correct:'¿Dónde está el hotel?', tip:'¿Dónde? lleva tilde cuando es interrogativa.' },
+  { wrong:'¿Cuando llegaste?', correct:'¿Cuándo llegaste?', tip:'¿Cuándo? con tilde en la interrogativa.' },
+  { wrong:'¿Cuanto cuesta el billete?', correct:'¿Cuánto cuesta el billete?', tip:'¿Cuánto? lleva tilde en la interrogativa.' },
+  { wrong:'¿Como se llama tu profesor?', correct:'¿Cómo se llama tu profesor?', tip:'¿Cómo? lleva tilde en la interrogativa.' },
+  { wrong:'¿Quién son ellos?', correct:'¿Quiénes son ellos?', tip:'Cuando nos referimos a varias personas: ¿Quiénes? (plural).' },
+  { wrong:'¿Dónde fuiste ayer?', correct:'¿Adónde fuiste ayer?', tip:'Para preguntar el destino de un movimiento usamos ¿Adónde?, no ¿Dónde?' },
+  { wrong:'¿Cuántos habitaciones hay en el hotel?', correct:'¿Cuántas habitaciones hay en el hotel?', tip:'"Habitaciones" es femenino: ¿Cuántas?' },
+  { wrong:'¿Por qué tú no viniste a la clase?', correct:'¿Por qué no viniste a la clase?', tip:'Elimina el pronombre sujeto innecesario.' },
+  { wrong:'¿Qué eres de profesión?', correct:'¿A qué te dedicas?', tip:'¿Qué eres? es poco natural para profesiones. Mejor: ¿A qué te dedicas?' },
+  { wrong:'¿Adónde está el banco?', correct:'¿Dónde está el banco?', tip:'¿Adónde? es para movimiento. Para ubicación usamos ¿Dónde está?' },
+];
+
+function buildEj4() {
+  const cont = document.getElementById('ej4-items');
+  ej4Data.forEach((item,i) => {
+    const d = document.createElement('div');
+    d.className='ex-card'; d.id='ej4-'+i;
+    d.innerHTML=`
+      <div class="ex-num">Error ${i+1} de 15</div>
+      <div class="wrong-phrase">❌ "${item.wrong}"</div>
+      <p>Escribe la versión correcta:</p>
+      <input class="answer-input" id="ans4-${i}" placeholder="¿...?" onkeydown="if(event.key==='Enter')checkEj4(${i})"/>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="checkEj4(${i})">Comprobar</button>
+        <button class="btn btn-warn btn-sm" id="redo4-${i}" onclick="redoEj4(${i})" style="display:none">↩ Rehacer</button>
+      </div>
+      <div class="feedback" id="fb4-${i}"></div>
+    `;
+    cont.appendChild(d);
+  });
+}
+
+function checkEj4(i) {
+  const inp = document.getElementById('ans4-'+i);
+  const val = inp.value.trim().toLowerCase().replace(/[¿?]/g,'');
+  const item = ej4Data[i];
+  const correct = item.correct.toLowerCase().replace(/[¿?]/g,'');
+  const isOk = val===correct || (item.alt && item.alt.some(a=>val.includes(a)));
+  const fb = document.getElementById('fb4-'+i);
+  if(isOk) {
+    inp.classList.remove('incorrect'); inp.classList.add('correct');
+    fb.className='feedback show ok';
+    fb.innerHTML=`<strong>✅ ¡Excelente!</strong> Has encontrado y corregido el error.`;
+    document.getElementById('redo4-'+i).style.display='inline-flex';
+    if(!done[4][i]){scores[4]++;done[4][i]=true;updateScore(4,'score4','prog4');}
+  } else {
+    inp.classList.remove('correct'); inp.classList.add('incorrect');
+    fb.className='feedback show nok';
+    fb.innerHTML=`<strong>❌ No exactamente.</strong> La versión correcta es: <em>${item.correct}</em><br><small>💡 ${item.tip}</small>`;
+    document.getElementById('redo4-'+i).style.display='inline-flex';
+  }
+}
+function redoEj4(i){
+  const inp=document.getElementById('ans4-'+i);
+  inp.value='';inp.className='answer-input';inp.focus();
+  document.getElementById('fb4-'+i).className='feedback';
+  document.getElementById('redo4-'+i).style.display='none';
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 5 — SITUATION
+// ════════════════════════════════════════
+const situations = [
+  {
+    title:'✈️ Hablar sobre un viaje', desc:'Acabas de conocer a alguien que volvió de viaje. ¡Hazle preguntas!',
+    intro:'¡Hola! Acabo de volver de un viaje increíble.',
+    responses:{
+      'adónde fuiste':'Fui a Tokio, en Japón. ¡Una ciudad espectacular!',
+      'a dónde fuiste':'Fui a Tokio, en Japón. ¡Una ciudad espectacular!',
+      'cuándo fuiste':'Fui el mes pasado, durante dos semanas.',
+      'cuánto tiempo':'Estuve allí quince días.',
+      'con quién':'Fui con mi pareja. Nos encantó la experiencia.',
+      'qué comiste':'Comí sushi, ramen y muchas cosas increíbles.',
+      'cuánto costó':'El vuelo costó unos 700 euros, pero valió mucho la pena.',
+      'cómo fue':'Fue un viaje increíble. Muy diferente a Europa, todo muy organizado.',
+      'qué visitaste':'Visité el templo de Asakusa, el barrio de Shibuya y el monte Fuji.',
+      'cómo viajaste':'Viajé en avión hasta Tokio y allí en metro.',
+      default:'¡Qué buena pregunta! Hay tantas cosas que contar... ¿Qué más quieres saber?'
+    }
+  },
+  {
+    title:'🏨 Reservar un hotel', desc:'Llamas a un hotel para reservar habitación.',
+    intro:'Hotel Sol, buenos días. ¿En qué le puedo ayudar?',
+    responses:{
+      'habitación':'Sí, tenemos habitaciones disponibles. ¿Para cuántas noches?',
+      'precio':'La habitación individual cuesta 85 euros la noche, desayuno incluido.',
+      'cuánto cuesta':'La habitación doble cuesta 130 euros por noche.',
+      'desayuno':'Sí, el desayuno está incluido y se sirve de 7 a 10 de la mañana.',
+      'piscina':'Sí, tenemos piscina exterior abierta de mayo a octubre.',
+      'dónde está el hotel':'Estamos en el centro, justo al lado de la catedral.',
+      'parking':'Sí, hay aparcamiento gratuito para clientes del hotel.',
+      'check':'El check-in es a las 14:00 y el check-out a las 12:00.',
+      'wifi':'Por supuesto, el wifi es gratuito en todo el edificio.',
+      default:'Con mucho gusto. ¿Tiene alguna otra pregunta sobre nuestras instalaciones?'
+    }
+  },
+  {
+    title:'👤 Conocer a alguien nuevo', desc:'Estás en una fiesta y acabas de conocer a alguien.',
+    intro:'¡Hola! Me llamo Sofía. ¿Tú eres Aleksandra?',
+    responses:{
+      'cómo te llamas':'Me llamo Sofía. Encantada de conocerte.',
+      'a qué te dedicas':'Soy diseñadora de interiores. Trabajo por mi cuenta.',
+      'en qué trabajas':'Trabajo como diseñadora de interiores. Me encanta mi trabajo.',
+      'cuál es tu trabajo':'Soy diseñadora de interiores, trabajo desde casa.',
+      'dónde vives':'Vivo en el barrio de Malasaña. ¿Y tú?',
+      'de dónde eres':'Soy de Bilbao, pero llevo cinco años viviendo en Madrid.',
+      'te gusta':'Me encanta el diseño, el arte y viajar por Europa.',
+      'cuántos años':'Tengo treinta y un años. ¿Y tú?',
+      'viajaste':'Este verano fui a Lisboa. ¡Es una ciudad preciosa!',
+      default:'¡Qué interesante! Me alegra hablar contigo. ¿Tienes más preguntas?'
+    }
+  },
+  {
+    title:'🏢 Compañero de trabajo', desc:'Es tu primer día. Tu compañero puede ayudarte.',
+    intro:'¡Bienvenida, Aleksandra! Soy Andrés. ¿Tienes alguna pregunta?',
+    responses:{
+      'dónde está el baño':'El baño está al fondo del pasillo, a la izquierda.',
+      'cafetería':'La cafetería está en la segunda planta. Abre a las nueve.',
+      'cuándo empieza':'Empezamos a las nueve y terminamos a las seis. Hay una hora para comer.',
+      'cómo se llama la jefa':'La jefa se llama Marta Ruiz. Es muy directa pero justa.',
+      'qué hago yo':'Tu trabajo es gestionar los correos y atender a los clientes.',
+      'dónde está mi mesa':'Tu sitio está allí, al lado de la ventana, entre el armario y la impresora.',
+      'cuándo es la reunión':'La reunión semanal es los lunes a las diez de la mañana.',
+      'dónde comemos':'Muchos comemos en la cafetería, pero hay restaurantes muy buenos cerca.',
+      default:'Buena pregunta. No dudes en preguntarme lo que necesites.'
+    }
+  },
+  {
+    title:'🗺️ Pedir cómo llegar', desc:'Estás en la calle y no sabes llegar. Pide ayuda a un local.',
+    intro:'¡Hola! Parece que estás buscando algo. ¿Puedo ayudarte?',
+    responses:{
+      'adónde voy':'Claro, dime adónde quieres ir y te explico cómo llegar.',
+      'a dónde voy':'Claro, dime adónde quieres ir y te explico.',
+      'dónde está el museo':'El museo está a dos manzanas de aquí, en la calle Mayor.',
+      'cómo llego':'Sigues todo recto y en el segundo semáforo giras a la derecha.',
+      'cuánto tiempo':'Andando son unos diez minutos. En metro llegas en cinco.',
+      'hay metro':'Sí, la estación de metro más cercana está a cien metros.',
+      'qué línea':'Tienes que coger la línea dos, dirección Cuatro Caminos.',
+      'autobús':'Sí, el autobús número quince para justo enfrente del museo.',
+      'está lejos':'No, no está muy lejos. A unos diez minutos andando.',
+      'cómo se llama la calle':'Se llama Calle de Alcalá. Es una calle muy larga y fácil de encontrar.',
+      default:'¡Con mucho gusto! Esta zona puede ser un poco confusa. ¿Algo más?'
+    }
+  },
+  {
+    title:'🩺 Ir al médico', desc:'Estás en la consulta. El médico puede contestar tus dudas.',
+    intro:'Buenos días. Soy la doctora Vega. ¿Qué le trae por aquí hoy?',
+    responses:{
+      'qué tengo':'Tiene una pequeña infección de garganta. Nada grave, no se preocupe.',
+      'qué medicamento':'Le receto este antibiótico y un antiinflamatorio para el dolor.',
+      'cuántos días':'Tiene que tomar el antibiótico durante siete días completos.',
+      'con comida':'Sí, es mejor tomarlo con las comidas para proteger el estómago.',
+      'efectos secundarios':'Puede sentir algo de cansancio. Si tiene más síntomas, llámenos.',
+      'puedo trabajar':'Sí, puede trabajar, pero descanse lo que pueda por las noches.',
+      'cuándo vuelvo':'Vuelva si no mejora en cinco días o si la fiebre sube mucho.',
+      'cuánto cuesta':'Con la tarjeta sanitaria, los medicamentos cuestan muy poco.',
+      default:'Es una pregunta muy razonable. Lo más importante es seguir el tratamiento.'
+    }
+  }
+];
+
+let currentSit = null;
+function startSituation(idx) {
+  currentSit = situations[idx];
+  document.getElementById('ej5-selector').style.display='none';
+  document.getElementById('ej5-chat').style.display='block';
+  document.getElementById('sit-card').innerHTML=`<h3>${currentSit.title}</h3><p>${currentSit.desc}</p>`;
+  const chat = document.getElementById('chat5');
+  chat.innerHTML='';
+  addMsg(chat,'bot','Profesor', currentSit.intro);
+}
+function resetSit5() {
+  document.getElementById('ej5-selector').style.display='block';
+  document.getElementById('ej5-chat').style.display='none';
+}
+function sendChat5() {
+  const inp = document.getElementById('input5');
+  const val = inp.value.trim(); if(!val) return;
+  const chat = document.getElementById('chat5');
+  addMsg(chat,'user','Aleksandra', val);
+  inp.value='';
+  const lval = val.toLowerCase();
+  let response = currentSit.responses.default;
+  for(const [key,resp] of Object.entries(currentSit.responses)) {
+    if(key!=='default' && lval.includes(key)){response=resp;break;}
+  }
+  const corr = checkQuestionForm(val);
+  if(corr) setTimeout(()=>addCorrectionMsg(chat,val,corr),600);
+  setTimeout(()=>addMsg(chat,'bot','Profesor',response), corr?1200:700);
+}
+
+// ════════════════════════════════════════
+//  EXERCISE 6 — CHAIN
+// ════════════════════════════════════════
+const chainPrompts = [
+  { text:'Me dedico a la fotografía.', hint:'¿A qué te dedicas?', keys:['a qué te dedicas','en qué trabajas','cuál es tu trabajo','cuál es tu profesión'] },
+  { text:'Vivo en Sevilla.', hint:'¿Dónde vives?', keys:['dónde vives'] },
+  { text:'Fui de vacaciones a Grecia.', hint:'¿Adónde fuiste de vacaciones?', keys:['adónde fuiste','a dónde fuiste'] },
+  { text:'Tengo cuatro hermanos.', hint:'¿Cuántos hermanos tienes?', keys:['cuántos hermanos','cuántos tienes'] },
+  { text:'Empecé a estudiar español hace seis meses.', hint:'¿Cuándo empezaste?', keys:['cuándo empezaste'] },
+  { text:'Me gusta mucho el flamenco y la cocina española.', hint:'¿Qué te gusta?', keys:['qué te gusta'] },
+  { text:'La farmacia está enfrente del supermercado.', hint:'¿Dónde está la farmacia?', keys:['dónde está la farmacia','dónde está'] },
+  { text:'Llegué a la ciudad hace dos semanas.', hint:'¿Cuándo llegaste?', keys:['cuándo llegaste'] },
+  { text:'Comí un bocadillo de jamón en el mercado.', hint:'¿Qué comiste?', keys:['qué comiste'] },
+  { text:'Para llegar al metro, tienes que girar a la izquierda.', hint:'¿Cómo llego al metro?', keys:['cómo llego','cómo se llega','cómo puedo llegar'] },
+];
+let chainIdx = 0;
+
+function initChain() {
+  chainIdx=0;
+  document.getElementById('chat6').innerHTML='';
+  showChainPrompt();
+}
+function showChainPrompt() {
+  if(chainIdx>=chainPrompts.length){
+    document.getElementById('chain-prompt').textContent='🎉 ¡Enhorabuena! Has completado toda la cadena.';
+    document.getElementById('chain-counter').textContent='';
+    return;
+  }
+  const item=chainPrompts[chainIdx];
+  document.getElementById('chain-prompt').textContent='"'+item.text+'"';
+  document.getElementById('chain-counter').textContent=`Paso ${chainIdx+1} de ${chainPrompts.length} · Pista: ${item.hint}`;
+}
+function sendChain() {
+  const inp=document.getElementById('input6');
+  const val=inp.value.trim(); if(!val) return;
+  const chat=document.getElementById('chat6');
+  addMsg(chat,'user','Aleksandra',val);
+  inp.value='';
+  const item=chainPrompts[chainIdx];
+  const lval=val.toLowerCase().replace(/[¿?]/g,'');
+  const isOk=item.keys.some(k=>lval.includes(k));
+  const corr=checkQuestionForm(val);
+  if(corr) setTimeout(()=>addCorrectionMsg(chat,val,corr),400);
+  if(isOk){
+    setTimeout(()=>{ addMsg(chat,'bot','Profesor','✅ ¡Muy bien! Pregunta correcta. Seguimos →'); chainIdx++; showChainPrompt(); }, corr?900:500);
+  } else {
+    setTimeout(()=>addMsg(chat,'bot','Profesor',`Hmm, intenta con la pista: ${item.hint}`),500);
+  }
+  chat.scrollTop=chat.scrollHeight;
+}
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+function addMsg(chat,type,label,text) {
+  const d=document.createElement('div');
+  d.className='msg '+type;
+  d.innerHTML=`<div class="msg-label">${label}</div>${escHtml(text)}`;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+}
+function addCorrectionMsg(chat,original,correction) {
+  const d=document.createElement('div');
+  d.className='msg correction';
+  d.innerHTML=`✏️ <strong>Pequeña corrección:</strong><br>Dijiste: <em>"${escHtml(original)}"</em><br>Mejor: <strong>"${escHtml(correction)}"</strong><br><small>¡Bien intentado! Sigue así 😊</small>`;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+}
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// Question form checker
+function checkQuestionForm(val) {
+  const lv = val.toLowerCase().trim();
+  const accentMap=[
+    [/(?<![áéíóúü\w])que(?![áéíóúü\w])/,'¿Qué? (necesita tilde)'],
+    [/(?<![áéíóúü\w])donde(?![áéíóúü\w])/,'¿Dónde? (necesita tilde)'],
+    [/(?<![áéíóúü\w])cuando(?![áéíóúü\w])/,'¿Cuándo? (necesita tilde)'],
+    [/(?<![áéíóúü\w])como(?![áéíóúü\w])/,'¿Cómo? (necesita tilde)'],
+    [/\bcuanto\b/,'¿Cuánto? (necesita tilde)'],
+    [/\bcuantos\b/,'¿Cuántos? (necesita tilde)'],
+    [/\bcuantas\b/,'¿Cuántas? (necesita tilde)'],
+    [/(?<![áéíóúü\w])quien(?![áéíóúü\w])/,'¿Quién? (necesita tilde)'],
+  ];
+  for(const [re,msg] of accentMap){
+    if(re.test(lv)) return val+' → '+msg;
+  }
+  if(/\b(por qué|dónde|cuándo|cómo|qué|quién|adónde)\s+tú\s+\w/i.test(val)){
+    return val.replace(/\s+tú\s+/,' ')+' (elimina "tú", no es necesario)';
+  }
+  return null;
+}
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+buildEj1(); buildEj2(); buildEj3(); buildEj4();
+initChain();
+resizeCanvas();
+</script>
+</body>
+</html>
